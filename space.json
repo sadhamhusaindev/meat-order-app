@@ -1,0 +1,8 @@
+{
+  "description": "Chicken & egg ordering app like TenderCuts for E.V.A. Abdullah Broilers \u2014 many chicken varieties, liver, eggs, cart and WhatsApp order.",
+  "entry": "client/dist/index.html",
+  "name": "Meat Order App",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "meat-order-app"
+}

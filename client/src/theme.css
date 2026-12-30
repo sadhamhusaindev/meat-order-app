@@ -1,0 +1,67 @@
+@import url('https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --font-display: "Baloo Thambi 2", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #fff8f0;
+  --surface: #ffffff;
+  --surface-alt: #fdf0e2;
+  --text: #2a1210;
+  --dim: #7a5c55;
+  --border: #f0ddcb;
+  --accent: #8c1d2f;
+  --accent-deep: #5c1220;
+  --on-accent: #ffffff;
+  --saffron: #f59e0b;
+  --green: #1faa55;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-alt);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c0d10;
+    --surface: #2a151a;
+    --surface-alt: #381c22;
+    --text: #fdf0e6;
+    --dim: #c9a294;
+    --border: #4a262e;
+    --accent: #e0455a;
+    --accent-deep: #3d0d18;
+    --on-accent: #ffffff;
+    --saffron: #f5a623;
+    --green: #2ecc71;
+  }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+}
