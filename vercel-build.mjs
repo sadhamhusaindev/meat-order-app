@@ -9,12 +9,7 @@ fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist', { recursive: true });
 try {
   const actions = fs.readFileSync('server/src/actions.ts', 'utf8');
-  const extract = (name) => {
-    const match = actions.match(new RegExp('const ' + name + '[^=]*=\\s*([\\[\\{][\\s\\S]*?\\n[\\]\\}]);'));
-    if (!match) throw new Error('Could not extract ' + name);
-    const literal = match[1].replace(/\bas const\b/g, '');
-    return Function('return (' + literal + ')')();
-  };
+  const extract = (name) => { const match = actions.match(new RegExp('const ' + name + '[^=]*=\\s*([\\[\\{][\\s\\S]*?\\n[\\]\\}]);')); if (!match) throw new Error('Could not extract ' + name); return Function('return (' + match[1].replace(/\bas const\b/g, '') + ')')(); };
   const products = extract('SEED_PRODUCTS').map((p, i) => ({ id: i + 1, active: 1, sortOrder: i, description: '', unit: 'kg', category: 'Chicken', imageKey: '', ...p, available: p.available === undefined ? true : Boolean(p.available) }));
   let seedSettings = {};
   try { seedSettings = extract('SEED_SETTINGS'); } catch {}
@@ -23,7 +18,8 @@ try {
   fs.mkdirSync('hatch-stub', { recursive: true });
   fs.writeFileSync('hatch-stub/catalog.json', JSON.stringify({ products, settings }));
   const client = fs.readFileSync('hatch-stub/client.js', 'utf8');
-  const patched = "import catalog from './catalog.json';\n" + client.replace('return new Proxy({}, { get: () => ok });', 'return new Proxy({ getShop: async () => ({ products: catalog.products, settings: catalog.settings, isOpen: catalog.settings.isOpen !== false }) }, { get: (t, p) => t[p] || ok });');
+  const placeOrder = `placeOrder: async (input) => { const data = input && typeof input === 'object' ? input : {}; const raw = data.lines || data.items || []; const lines = raw.map((line) => { const product = catalog.products.find((p) => String(p.id) === String(line.productId ?? line.id)) || {}; const qty = Number(line.qty ?? line.quantity ?? 1); const packs = product.packs || product.packOptions || product.options || []; const pack = Array.isArray(packs) ? packs.find((x) => String(x.label || x.name || x.size) === String(line.packLabel || line.pack || line.size)) : null; let price = Number(line.price ?? line.unitPrice ?? pack?.price ?? pack?.amount ?? 0); if (!price && product.price) { const grams = parseFloat(String(line.packLabel || line.pack || '').replace(/[^0-9.]/g, '')) || 0; const isKg = /kg/i.test(String(line.packLabel || '')) && grams <= 10; price = grams ? Math.round(Number(product.price) * (isKg ? grams : grams / 1000)) : Number(product.price); } if (!price) price = Number(product.price500 ?? product.pricePer500g ?? product.mrp ?? 0); const amount = price * qty; const name = line.name || line.productName || product.name || product.title || 'Item'; return { ...line, productId: line.productId ?? product.id, name, productName: name, qty, quantity: qty, price, unitPrice: price, amount, lineTotal: amount, total: amount }; }); const total = lines.reduce((sum, line) => sum + line.amount, 0); return { ...data, ok: true, success: true, id: Date.now(), orderId: Date.now(), orderNumber: 'WA-' + Date.now(), lines, items: lines, total, grandTotal: total, amount: total, totalAmount: total, subtotal: total, subtotalAmount: total, deliveryFee: 0, deliveryCharge: 0, discount: 0 }; }`;
+  const patched = "import catalog from './catalog.json';\n" + client.replace('return new Proxy({}, { get: () => ok });', 'return new Proxy({ getShop: async () => ({ products: catalog.products, settings: catalog.settings, isOpen: catalog.settings.isOpen !== false }), ' + placeOrder + ' }, { get: (t, p) => t[p] || ok });');
   fs.writeFileSync('hatch-stub/client.js', patched);
   console.log('Embedded catalogue:', products.length, 'products');
 } catch (error) { console.warn('Catalogue embed failed:', error.message); }
