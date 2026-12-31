@@ -16,6 +16,18 @@ const cssPlugin = {
     });
   }
 };
+const sourcePlugin = {
+  name: 'strip-macro-attributes',
+  setup(build) {
+    build.onLoad({ filter: /\.(tsx|ts|jsx|js)$/ }, (args) => {
+      if (args.path.includes('node_modules')) return null;
+      let contents = fs.readFileSync(args.path, 'utf8');
+      contents = contents.replace(/\s+with\s*\{\s*type:\s*["']macro["']\s*\}/g, '');
+      const loader = args.path.endsWith('.tsx') ? 'tsx' : args.path.endsWith('.ts') ? 'ts' : args.path.endsWith('.jsx') ? 'jsx' : 'js';
+      return { contents, loader, resolveDir: path.dirname(args.path) };
+    });
+  }
+};
 await esbuild.build({
   entryPoints: ['client/src/main.tsx'],
   bundle: true,
@@ -34,7 +46,7 @@ await esbuild.build({
   },
   loader: { '.jpg': 'file', '.jpeg': 'file', '.png': 'file', '.svg': 'file', '.webp': 'file', '.gif': 'file' },
   define: { 'process.env.NODE_ENV': '"production"' },
-  plugins: [cssPlugin],
+  plugins: [sourcePlugin, cssPlugin],
   logLevel: 'info'
 });
 let html = fs.readFileSync('client/index.html', 'utf8');
