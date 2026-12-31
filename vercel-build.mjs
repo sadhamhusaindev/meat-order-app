@@ -27,6 +27,11 @@ await esbuild.build({
   outfile: 'dist/app.js',
   assetNames: '[name]-[hash]',
   publicPath: './',
+  alias: {
+    '@hatch/space-sdk/fields': './hatch-stub/client.js',
+    '@hatch/space-sdk/client': './hatch-stub/client.js',
+    '@hatch/space-sdk': './hatch-stub/index.js'
+  },
   loader: { '.jpg': 'file', '.jpeg': 'file', '.png': 'file', '.svg': 'file', '.webp': 'file', '.gif': 'file' },
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [cssPlugin],
