@@ -3,6 +3,8 @@ import path from 'node:path';
 import * as esbuild from 'esbuild';
 import postcss from 'postcss';
 import tailwindcss from '@tailwindcss/postcss';
+const SHOP_WHATSAPP = '918121968540';
+const SHOP_PHONE = '+91 81219 68540';
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist', { recursive: true });
 try {
@@ -16,13 +18,12 @@ try {
   const products = extract('SEED_PRODUCTS').map((p, i) => ({ id: i + 1, active: 1, sortOrder: i, description: '', unit: 'kg', category: 'Chicken', imageKey: '', ...p, available: p.available === undefined ? true : Boolean(p.available) }));
   let seedSettings = {};
   try { seedSettings = extract('SEED_SETTINGS'); } catch {}
-  const settings = { shopName: 'E.V.A. Abdullah Broilers', tagline: '', announcement: '', address: '', phone: '', whatsapp: '919751665121', whatsappNumber: '919751665121', upiId: '', openTime: '07:00', closeTime: '21:00', deliveryFee: 0, freeDeliveryAbove: 0, minOrder: 0, isOpen: true, ...seedSettings };
+  const settings = { shopName: 'E.V.A. Abdullah Broilers', tagline: '', announcement: '', address: '', upiId: '', openTime: '07:00', closeTime: '21:00', deliveryFee: 0, freeDeliveryAbove: 0, minOrder: 0, isOpen: true, ...seedSettings, phone: SHOP_PHONE, whatsapp: SHOP_WHATSAPP, whatsappNumber: SHOP_WHATSAPP };
   settings.isOpen = Boolean(settings.isOpen);
-  if (!settings.whatsapp || settings.whatsapp.includes('X')) settings.whatsapp = '919751665121';
   fs.mkdirSync('hatch-stub', { recursive: true });
   fs.writeFileSync('hatch-stub/catalog.json', JSON.stringify({ products, settings }));
   const client = fs.readFileSync('hatch-stub/client.js', 'utf8');
-  const patched = "import catalog from './catalog.json';\n" + client.replace('return new Proxy({}, { get: () => async () => { throw new Error("Backend unavailable in static deployment"); } });', 'return new Proxy({ getShop: async () => ({ products: catalog.products, settings: catalog.settings, isOpen: catalog.settings.isOpen !== false }) }, { get: (t, p) => t[p] || (async () => { throw new Error("Backend unavailable in static deployment"); }) });');
+  const patched = "import catalog from './catalog.json';\n" + client.replace('return new Proxy({}, { get: () => ok });', 'return new Proxy({ getShop: async () => ({ products: catalog.products, settings: catalog.settings, isOpen: catalog.settings.isOpen !== false }) }, { get: (t, p) => t[p] || ok });');
   fs.writeFileSync('hatch-stub/client.js', patched);
   console.log('Embedded catalogue:', products.length, 'products');
 } catch (error) { console.warn('Catalogue embed failed:', error.message); }
@@ -32,7 +33,6 @@ await esbuild.build({ entryPoints: ['client/src/main.tsx'], bundle: true, minify
 let html = fs.readFileSync('client/index.html', 'utf8');
 html = html.replace('./src/main.tsx', './app.js');
 if (!html.includes('app.css')) html = html.replace('</head>', '  <link rel="stylesheet" href="./app.css" />\n  </head>');
-html = html.replace('</body>', '<script>window.addEventListener("error",function(e){var d=document.createElement("pre");d.style.cssText="position:fixed;inset:0;background:#fff;color:#900;padding:16px;z-index:99999;white-space:pre-wrap";d.textContent="Error: "+(e.message||e.error);document.body.appendChild(d)});</script></body>');
 fs.writeFileSync('dist/index.html', html);
 for (const file of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) { const src = path.join('client', file); if (fs.existsSync(src)) fs.copyFileSync(src, path.join('dist', file)); }
 console.log('Static build written to dist/');
