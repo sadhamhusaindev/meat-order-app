@@ -3,7 +3,7 @@ fs.mkdirSync('hatch-stub', { recursive: true });
 fs.writeFileSync('hatch-stub/package.json', JSON.stringify({ name: '@hatch/space-sdk', version: '0.0.0', type: 'module', exports: { '.': './index.js', './client': './client.js', './fields': './client.js' } }, null, 2));
 const actionClient = [
   'export function createActionClient() {',
-  '  const ok = async () => ({ ok: true, success: true, id: Date.now(), orderId: Date.now(), orderNumber: "WA-" + Date.now(), products: [], settings: {}, orders: [] });',
+  '  const ok = async (input) => { const data = input && typeof input === "object" ? input : {}; const lines = data.lines || data.items || []; const total = data.total ?? data.grandTotal ?? lines.reduce((sum, line) => sum + (Number(line.price || line.unitPrice || 0) * Number(line.qty || line.quantity || 1)), 0); return { ...data, ok: true, success: true, id: Date.now(), orderId: Date.now(), orderNumber: "WA-" + Date.now(), lines, items: lines, total, grandTotal: total, subtotal: data.subtotal ?? total, deliveryFee: data.deliveryFee ?? 0, products: [], settings: {}, orders: [] }; };',
   '  return new Proxy({}, { get: () => ok });',
   '}'
 ];
