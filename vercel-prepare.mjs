@@ -1,18 +1,19 @@
 import fs from 'node:fs';
 fs.mkdirSync('hatch-stub', { recursive: true });
-fs.writeFileSync('hatch-stub/package.json', JSON.stringify({ name: '@hatch/space-sdk', version: '0.0.0', type: 'module', exports: { '.': './index.js', './client': './client.js' } }, null, 2));
-fs.writeFileSync('hatch-stub/index.js', [
+fs.writeFileSync('hatch-stub/package.json', JSON.stringify({ name: '@hatch/space-sdk', version: '0.0.0', type: 'module', exports: { '.': './index.js', './client': './client.js', './fields': './client.js' } }, null, 2));
+const actionClient = [
   'export function createActionClient() {',
   '  return new Proxy({}, { get: () => async () => { throw new Error("Backend unavailable in static deployment"); } });',
-  '}',
-  'export default {};'
-].join('\n'));
+  '}'
+];
+fs.writeFileSync('hatch-stub/index.js', [...actionClient, 'export default {};'].join('\n'));
 fs.writeFileSync('hatch-stub/client.js', [
   'import React from "react";',
   'import { QueryClient } from "@tanstack/react-query";',
   'export const spaceQueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });',
   'export function SpaceProvider({ children }) { return React.createElement(React.Fragment, null, children); }',
   'export function useSpaceQueryClient() { return spaceQueryClient; }',
+  ...actionClient,
   'function fields(prefix) { return new Proxy(function () {}, { get: (t, p) => { if (p === Symbol.toPrimitive) return () => prefix; if (p === "toString") return () => prefix; return fields(prefix ? prefix + "." + String(p) : String(p)); }, apply: () => prefix }); }',
   'export function actionFields() { return fields(""); }',
   'export default {};'
