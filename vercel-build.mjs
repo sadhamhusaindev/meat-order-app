@@ -5,6 +5,28 @@ import postcss from 'postcss';
 import tailwindcss from '@tailwindcss/postcss';
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist', { recursive: true });
+// Embed the seed catalogue from the server actions so the static site can render the shop without the Hatch backend.
+try {
+  const actions = fs.readFileSync('server/src/actions.ts', 'utf8');
+  const extract = (name) => {
+    const match = actions.match(new RegExp('const ' + name + '[^=]*=\\s*([\\[\\{][\\s\\S]*?\\n[\\]\\}]);'));
+    if (!match) throw new Error('Could not extract ' + name);
+    return Function('return (' + match[1] + ')')();
+  };
+  const products = extract('SEED_PRODUCTS').map((p, i) => ({ id: i + 1, active: 1, sortOrder: i, ...p, available: p.available === undefined ? true : Boolean(p.available) }));
+  let settings = {};
+  try { settings = extract('SEED_SETTINGS'); } catch {}
+  settings = { shopName: 'E.V.A. Abdullah Broilers', whatsappNumber: '919751665121', isOpen: true, ...settings };
+  if (settings.isOpen !== undefined) settings.isOpen = Boolean(settings.isOpen);
+  fs.mkdirSync('hatch-stub', { recursive: true });
+  fs.writeFileSync('hatch-stub/catalog.json', JSON.stringify({ products, settings }));
+  const client = fs.readFileSync('hatch-stub/client.js', 'utf8');
+  const patched = "import catalog from './catalog.json';\n" + client.replace('return new Proxy({}, { get: () => async () => { throw new Error("Backend unavailable in static deployment"); } });', 'return new Proxy({ getShop: async () => ({ products: catalog.products, settings: catalog.settings, isOpen: catalog.settings.isOpen !== false }) }, { get: (t, p) => t[p] || (async () => { throw new Error("Backend unavailable in static deployment"); }) });');
+  fs.writeFileSync('hatch-stub/client.js', patched);
+  console.log('Embedded catalogue:', products.length, 'products');
+} catch (error) {
+  console.warn('Catalogue embed failed:', error.message);
+}
 const cssPlugin = {
   name: 'tailwind-css',
   setup(build) {
@@ -44,7 +66,7 @@ await esbuild.build({
     '@hatch/space-sdk/client': './hatch-stub/client.js',
     '@hatch/space-sdk': './hatch-stub/index.js'
   },
-  loader: { '.jpg': 'file', '.jpeg': 'file', '.png': 'file', '.svg': 'file', '.webp': 'file', '.gif': 'file' },
+  loader: { '.jpg': 'file', '.jpeg': 'file', '.png': 'file', '.svg': 'file', '.webp': 'file', '.gif': 'file', '.json': 'json' },
   define: { 'process.env.NODE_ENV': '"production"' },
   plugins: [sourcePlugin, cssPlugin],
   logLevel: 'info'
