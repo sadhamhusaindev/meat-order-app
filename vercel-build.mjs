@@ -5,13 +5,13 @@ import postcss from 'postcss';
 import tailwindcss from '@tailwindcss/postcss';
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist', { recursive: true });
-// Embed the seed catalogue from the server actions so the static site can render the shop without the Hatch backend.
 try {
   const actions = fs.readFileSync('server/src/actions.ts', 'utf8');
   const extract = (name) => {
     const match = actions.match(new RegExp('const ' + name + '[^=]*=\\s*([\\[\\{][\\s\\S]*?\\n[\\]\\}]);'));
     if (!match) throw new Error('Could not extract ' + name);
-    return Function('return (' + match[1] + ')')();
+    const literal = match[1].replace(/\bas const\b/g, '').replace(/\bsatisfies\s+[A-Za-z0-9_<>,.\[\] ]+/g, '');
+    return Function('return (' + literal + ')')();
   };
   const products = extract('SEED_PRODUCTS').map((p, i) => ({ id: i + 1, active: 1, sortOrder: i, ...p, available: p.available === undefined ? true : Boolean(p.available) }));
   let settings = {};
@@ -27,56 +27,12 @@ try {
 } catch (error) {
   console.warn('Catalogue embed failed:', error.message);
 }
-const cssPlugin = {
-  name: 'tailwind-css',
-  setup(build) {
-    build.onLoad({ filter: /\.css$/ }, async (args) => {
-      let css = fs.readFileSync(args.path, 'utf8');
-      css = css.replace(/@import\s+["']tailwindcss-safe-area["'];?/g, '');
-      const result = await postcss([tailwindcss()]).process(css, { from: args.path });
-      return { contents: result.css, loader: 'css', resolveDir: path.dirname(args.path) };
-    });
-  }
-};
-const sourcePlugin = {
-  name: 'strip-macro-attributes',
-  setup(build) {
-    build.onLoad({ filter: /\.(tsx|ts|jsx|js)$/ }, (args) => {
-      if (args.path.includes('node_modules')) return null;
-      let contents = fs.readFileSync(args.path, 'utf8');
-      contents = contents.replace(/\s+with\s*\{\s*type:\s*["']macro["']\s*\}/g, '');
-      const loader = args.path.endsWith('.tsx') ? 'tsx' : args.path.endsWith('.ts') ? 'ts' : args.path.endsWith('.jsx') ? 'jsx' : 'js';
-      return { contents, loader, resolveDir: path.dirname(args.path) };
-    });
-  }
-};
-await esbuild.build({
-  entryPoints: ['client/src/main.tsx'],
-  bundle: true,
-  minify: true,
-  format: 'esm',
-  platform: 'browser',
-  target: ['es2020'],
-  jsx: 'automatic',
-  outfile: 'dist/app.js',
-  assetNames: '[name]-[hash]',
-  publicPath: './',
-  alias: {
-    '@hatch/space-sdk/fields': './hatch-stub/client.js',
-    '@hatch/space-sdk/client': './hatch-stub/client.js',
-    '@hatch/space-sdk': './hatch-stub/index.js'
-  },
-  loader: { '.jpg': 'file', '.jpeg': 'file', '.png': 'file', '.svg': 'file', '.webp': 'file', '.gif': 'file', '.json': 'json' },
-  define: { 'process.env.NODE_ENV': '"production"' },
-  plugins: [sourcePlugin, cssPlugin],
-  logLevel: 'info'
-});
+const cssPlugin = { name: 'tailwind-css', setup(build) { build.onLoad({ filter: /\.css$/ }, async (args) => { let css = fs.readFileSync(args.path, 'utf8'); css = css.replace(/@import\s+["']tailwindcss-safe-area["'];?/g, ''); const result = await postcss([tailwindcss()]).process(css, { from: args.path }); return { contents: result.css, loader: 'css', resolveDir: path.dirname(args.path) }; }); } };
+const sourcePlugin = { name: 'strip-macro-attributes', setup(build) { build.onLoad({ filter: /\.(tsx|ts|jsx|js)$/ }, (args) => { if (args.path.includes('node_modules')) return null; let contents = fs.readFileSync(args.path, 'utf8'); contents = contents.replace(/\s+with\s*\{\s*type:\s*["']macro["']\s*\}/g, ''); const loader = args.path.endsWith('.tsx') ? 'tsx' : args.path.endsWith('.ts') ? 'ts' : args.path.endsWith('.jsx') ? 'jsx' : 'js'; return { contents, loader, resolveDir: path.dirname(args.path) }; }); } };
+await esbuild.build({ entryPoints: ['client/src/main.tsx'], bundle: true, minify: true, format: 'esm', platform: 'browser', target: ['es2020'], jsx: 'automatic', outfile: 'dist/app.js', assetNames: '[name]-[hash]', publicPath: './', alias: { '@hatch/space-sdk/fields': './hatch-stub/client.js', '@hatch/space-sdk/client': './hatch-stub/client.js', '@hatch/space-sdk': './hatch-stub/index.js' }, loader: { '.jpg': 'file', '.jpeg': 'file', '.png': 'file', '.svg': 'file', '.webp': 'file', '.gif': 'file', '.json': 'json' }, define: { 'process.env.NODE_ENV': '"production"' }, plugins: [sourcePlugin, cssPlugin], logLevel: 'info' });
 let html = fs.readFileSync('client/index.html', 'utf8');
 html = html.replace('./src/main.tsx', './app.js');
 if (!html.includes('app.css')) html = html.replace('</head>', '  <link rel="stylesheet" href="./app.css" />\n  </head>');
 fs.writeFileSync('dist/index.html', html);
-for (const file of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
-  const src = path.join('client', file);
-  if (fs.existsSync(src)) fs.copyFileSync(src, path.join('dist', file));
-}
+for (const file of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) { const src = path.join('client', file); if (fs.existsSync(src)) fs.copyFileSync(src, path.join('dist', file)); }
 console.log('Static build written to dist/');
